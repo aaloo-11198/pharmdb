@@ -13,7 +13,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Configuration
-GOOGLE_SHEET_CSV_URL = os.getenv("GOOGLE_SHEET_CSV_URL", "")
+GOOGLE_SHEET_JSON_URL = os.getenv("GOOGLE_SHEET_JSON_URL", "")
 CACHE_DURATION = int(os.getenv("CACHE_DURATION_SECONDS", "300"))
 
 # Cache storage
@@ -132,7 +132,7 @@ FALLBACK_DATA = [
 ]
 
 def fetch_google_sheet_data():
-    """Fetches CSV data from Google Sheets with caching and fallback."""
+    """Fetches JSON data from Google Apps Script Web App with caching and fallback."""
     global _cache
     current_time = time.time()
     
@@ -140,31 +140,20 @@ def fetch_google_sheet_data():
     if _cache["data"] is not None and (current_time - _cache["last_fetched"]) < CACHE_DURATION:
         return _cache["data"], _cache["is_fallback"]
 
-    if not GOOGLE_SHEET_CSV_URL:
-        logger.warning("GOOGLE_SHEET_CSV_URL not set. Using fallback sample dataset.")
+    if not GOOGLE_SHEET_JSON_URL:
+        logger.warning("GOOGLE_SHEET_JSON_URL not set. Using fallback sample dataset.")
         _cache["data"] = FALLBACK_DATA
         _cache["last_fetched"] = current_time
         _cache["is_fallback"] = True
         return _cache["data"], True
 
     try:
-        logger.info(f"Fetching data from Google Sheet URL: {GOOGLE_SHEET_CSV_URL}")
-        response = requests.get(GOOGLE_SHEET_CSV_URL, timeout=10)
+        logger.info(f"Fetching data from Google Sheet JSON URL: {GOOGLE_SHEET_JSON_URL}")
+        response = requests.get(GOOGLE_SHEET_JSON_URL, timeout=10)
         response.raise_for_status()
         
-        # Read CSV using pandas
-        from io import StringIO
-        df = pd.read_csv(StringIO(response.text))
-        
-        # Clean columns (lowercase and replace spaces with underscores)
-        df.columns = [str(c).strip().lower().replace(" ", "_").replace("-", "_") for c in df.columns]
-        
-        # Replace NaN values with empty strings or defaults
-        df = df.fillna("")
-        
-        # Convert to dictionary records
-        records = df.to_dict(orient="records")
-        
+        # Parse JSON
+        records = response.json()
         # Ensure standard fields exist or map them gracefully
         formatted_records = []
         for idx, row in enumerate(records):
@@ -186,7 +175,7 @@ def fetch_google_sheet_data():
         _cache["data"] = formatted_records
         _cache["last_fetched"] = current_time
         _cache["is_fallback"] = False
-        logger.info(f"Successfully loaded {len(formatted_records)} records from Google Sheet.")
+        logger.info(f"Successfully loaded {len(formatted_records)} records from Google Sheet JSON.")
         return formatted_records, False
 
     except Exception as e:
@@ -258,3 +247,4 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", 5000))
     debug = os.getenv("DEBUG", "True").lower() == "true"
     app.run(host="0.0.0.0", port=port, debug=debug)
+

@@ -48,16 +48,16 @@ pip install -r requirements.txt
 ```
 
 ### 3. Configure Your Google Sheet Link
-1. Open your Google Sheets workbook containing the drug dataset.
-2. Go to **File > Share > Publish to web**.
-3. Under the dropdowns, select the specific sheet (e.g., `Sheet1`) and choose **Comma-separated values (.csv)**.
-4. Click **Publish** and copy the generated link.
-5. Create a `.env` file in the project root:
-   ```env
-   GOOGLE_SHEET_CSV_URL=https://docs.google.com/spreadsheets/d/.../export?format=csv
-   CACHE_DURATION_SECONDS=300
-   ```
-   *(If no `.env` or URL is provided, the app will automatically run with high-quality sample pharmacy data for testing).*
+1.  Open your Google Sheets workbook containing the drug dataset.
+2.  Go to **Extensions > Apps Script**.
+3.  Add the JSON-export script provided in the professional development documentation.
+4.  Deploy as a **Web App** (Access: "Anyone").
+5.  Create a `.env` file in the project root:
+    ```env
+    GOOGLE_SHEET_JSON_URL=https://script.google.com/macros/s/.../exec
+    CACHE_DURATION_SECONDS=300
+    ```
+    *(If no `.env` or URL is provided, the app will automatically run with high-quality sample pharmacy data for testing).*
 
 ### 4. Run the Application
 ```bash
