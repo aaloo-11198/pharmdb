@@ -1,130 +1,129 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" x-data="themeApp()" :class="theme">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PharmDB | Pharmacy Search Engine</title>
+    <title>PharmDB | Enterprise Medical Search</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        [x-cloak] { display: none !important; }
+        
+        /* SOPHISTICATED PALETTES */
+        .theme-light { --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --accent: #2563eb; --border: #e2e8f0; }
+        .theme-dark { --bg: #090d16; --card: #111827; --text: #f3f4f6; --accent: #60a5fa; --border: #1f2937; }
+        .theme-contrast { --bg: #000000; --card: #000000; --text: #ffffff; --accent: #fbbf24; --border: #ffffff; }
+
+        body { background-color: var(--bg); color: var(--text); }
+        .card { background-color: var(--card); border-color: var(--border); }
+        .accent-text { color: var(--accent); }
+    </style>
 </head>
-<body class="bg-slate-50 text-slate-900 font-sans">
+<body class="transition-colors duration-300 min-h-screen">
 
-    <div x-data="searchApp()" class="max-w-6xl mx-auto px-4 py-10">
+    <div x-data="searchApp()" class="max-w-6xl mx-auto px-4 py-8">
         <!-- Header -->
-        <header class="mb-10 text-center">
-            <h1 class="text-4xl font-extrabold text-slate-900 mb-2">PharmDB Search</h1>
-            <p class="text-slate-600">Instantly locate drugs, manufacturers, and hospital supplies</p>
-        </header>
-
-        <!-- Search & Filter Controls -->
-        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mb-8">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <!-- Search Input -->
-                <div class="md:col-span-1">
-                    <label class="block text-xs font-semibold uppercase tracking-wider mb-1">Search Drugs, Brands, Manufacturers</label>
-                    <div class="relative">
-                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                            <i class="fa-solid fa-magnifying-glass"></i>
-                        </span>
-                        <input 
-                            type="text" 
-                            x-model.debounce.300ms="searchQuery" 
-                            @input="fetchData()"
-                            placeholder="e.g. Paracetamol..." 
-                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition"
-                        >
-                    </div>
-                </div>
-
-                <!-- Category Filter -->
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider mb-1">Category</label>
-                    <select x-model="category" @change="fetchData()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
-                        <option value="all">All Categories</option>
-                        <template x-for="cat in filters.categories" :key="cat">
-                            <option :value="cat" x-text="cat"></option>
-                        </template>
-                    </select>
-                </div>
-
-                <!-- Manufacturer Filter -->
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider mb-1">Manufacturer</label>
-                    <select x-model="manufacturer" @change="fetchData()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
-                        <option value="all">All Manufacturers</option>
-                        <template x-for="man in filters.manufacturers" :key="man">
-                            <option :value="man" x-text="man"></option>
-                        </template>
-                    </select>
-                </div>
+        <header class="mb-8 flex flex-col md:flex-row justify-between items-center gap-4 bg-[var(--card)] p-6 rounded-3xl shadow-sm border border-[var(--border)]">
+            <div class="flex items-center gap-3">
+                <div class="p-3 bg-[var(--accent)] text-white rounded-2xl shadow-md"><i class="fa-solid fa-capsules text-xl"></i></div>
+                <h1 class="text-xl font-extrabold tracking-tight">PharmDB Enterprise</h1>
             </div>
             
-            <div x-show="isFallback" class="mt-4 p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-sm">
-                <i class="fa-solid fa-triangle-exclamation mr-2"></i> Currently showing <strong>sample data</strong> (no live spreadsheet connected).
+            <div class="flex items-center gap-1 bg-[var(--bg)] p-1.5 rounded-2xl border border-[var(--border)]">
+                <button @click="setTheme('light')" class="px-4 py-2 rounded-xl text-xs font-bold uppercase transition" :class="theme === 'theme-light' ? 'bg-[var(--accent)] text-white shadow' : 'opacity-60'">Light</button>
+                <button @click="setTheme('dark')" class="px-4 py-2 rounded-xl text-xs font-bold uppercase transition" :class="theme === 'theme-dark' ? 'bg-[var(--accent)] text-white shadow' : 'opacity-60'">Dark</button>
+                <button @click="setTheme('contrast')" class="px-4 py-2 rounded-xl text-xs font-bold uppercase transition" :class="theme === 'theme-contrast' ? 'bg-[var(--accent)] text-white shadow' : 'opacity-60'">Contrast</button>
+            </div>
+        </header>
+
+        <!-- Search Controls -->
+        <div class="card p-6 rounded-3xl shadow-sm border border-[var(--border)] mb-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="md:col-span-2 relative">
+                    <input type="text" x-model.debounce.150ms="searchQuery" @input="fetchData()" placeholder="Enter medical keyword..." class="w-full pl-12 pr-4 py-3.5 bg-[var(--bg)] border-none rounded-2xl focus:ring-2 focus:ring-[var(--accent)] text-sm font-medium">
+                    <i class="fa-solid fa-magnifying-glass absolute left-4 top-4 opacity-50"></i>
+                </div>
+                <div>
+                    <select x-model="selectedColumn" @change="fetchData()" class="w-full px-4 py-3.5 bg-[var(--bg)] border-none rounded-2xl outline-none text-sm font-medium cursor-pointer">
+                        <option value="all">🔍 Search All Columns</option>
+                        <template x-for="col in availableColumns" :key="col">
+                            <option :value="col" x-text="col"></option>
+                        </template>
+                    </select>
+                </div>
             </div>
         </div>
 
-        <!-- Results Table -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <table class="w-full text-left">
-                <thead class="bg-slate-50 border-b border-slate-200">
-                    <tr>
-                        <th class="px-6 py-4 text-xs font-semibold uppercase text-slate-500">Brand</th>
-                        <th class="px-6 py-4 text-xs font-semibold uppercase text-slate-500">Generic</th>
-                        <th class="px-6 py-4 text-xs font-semibold uppercase text-slate-500">Category</th>
-                        <th class="px-6 py-4 text-xs font-semibold uppercase text-slate-500">Status</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    <template x-for="drug in results" :key="drug.id">
-                        <tr class="hover:bg-slate-50 cursor-pointer transition" @click="selectedDrug = drug">
-                            <td class="px-6 py-4 font-medium" x-text="drug.brand_name"></td>
-                            <td class="px-6 py-4 text-slate-600" x-text="drug.generic_name"></td>
-                            <td class="px-6 py-4 text-slate-600" x-text="drug.category"></td>
-                            <td class="px-6 py-4">
-                                <span :class="drug.status === 'In Stock' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'" 
-                                      class="px-2 py-1 rounded-full text-xs font-medium" x-text="drug.status"></span>
-                            </td>
-                        </tr>
+        <!-- Card Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <template x-for="item in results" :key="item.id">
+                <div class="card p-5 rounded-2xl border border-[var(--border)] shadow-sm hover:border-[var(--accent)] transition cursor-pointer" @click="openModal(item)">
+                    <span class="text-[9px] font-bold accent-text uppercase tracking-widest block mb-2" x-text="item.sheet_tab"></span>
+                    <h3 class="text-base font-bold mb-4" x-text="getMainTitle(item)"></h3>
+                    
+                    <div class="space-y-2 border-t pt-4 border-[var(--border)]">
+                        <template x-for="[key, value] in Object.entries(item._matched_fields || {})" :key="key">
+                            <div class="text-[11px]">
+                                <span class="block opacity-60 uppercase font-bold" x-text="key"></span>
+                                <span class="block font-semibold accent-text truncate" x-text="value"></span>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- Detail Modal -->
+        <div x-show="selectedItem" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4" @click.self="selectedItem = null" x-cloak>
+            <div class="card rounded-3xl max-w-lg w-full p-6 shadow-2xl max-h-[80vh] overflow-y-auto border border-[var(--border)]">
+                <h2 class="text-xl font-bold mb-5" x-text="getMainTitle(selectedItem)"></h2>
+                <div class="space-y-4">
+                    <template x-for="[key, value] in Object.entries(selectedItem).filter(([k]) => !['id', 'sheet_tab', '_search_vector', '_column_vector', '_matched_fields'].includes(k))" :key="key">
+                        <div class="border-b border-[var(--border)] pb-3">
+                            <span class="block text-[10px] font-bold uppercase opacity-60" x-text="key"></span>
+                            <span class="text-sm font-semibold" x-text="value"></span>
+                        </div>
                     </template>
-                </tbody>
-            </table>
-            
-            <div x-show="results.length === 0" class="p-10 text-center text-slate-500">
-                No drugs found matching your criteria.
+                </div>
+                <button @click="selectedItem = null" class="mt-8 w-full py-4 bg-[var(--text)] text-[var(--bg)] rounded-2xl text-sm font-bold">Close Dossier</button>
             </div>
         </div>
     </div>
 
-    <!-- Details Modal (would be expanded in future iterations) -->
-    
     <script>
+        function themeApp() {
+            return {
+                theme: localStorage.getItem('pharmdb_theme') || 'theme-light',
+                setTheme(t) { this.theme = 'theme-' + t; localStorage.setItem('pharmdb_theme', this.theme); },
+                get themeBodyClass() { return this.theme; }
+            }
+        }
         function searchApp() {
             return {
-                searchQuery: '',
-                category: 'all',
-                manufacturer: 'all',
-                results: [],
-                filters: { categories: [], manufacturers: [] },
-                isFallback: false,
-                selectedDrug: null,
-
+                searchQuery: '', selectedTab: 'all', selectedColumn: 'all',
+                results: [], tabs: [], availableColumns: [], selectedItem: null,
                 async fetchData() {
-                    let url = `/api/drugs?q=${this.searchQuery}&category=${this.category}&manufacturer=${this.manufacturer}`;
+                    let url = `/api/drugs?q=${encodeURIComponent(this.searchQuery)}&tab=${encodeURIComponent(this.selectedTab)}&col=${encodeURIComponent(this.selectedColumn)}`;
                     let res = await fetch(url);
                     let json = await res.json();
-                    this.results = json.data;
-                    this.filters.categories = json.categories;
-                    this.filters.manufacturers = json.manufacturers;
-                    this.isFallback = json.is_fallback;
+                    if (json.success) {
+                        this.results = json.data;
+                        this.tabs = json.tabs;
+                        this.availableColumns = json.available_columns || [];
+                    }
                 },
-
-                init() {
-                    this.fetchData();
-                }
+                getMainTitle(item) {
+                    for (let key of ['Hospital Name', 'Brand Name', 'Manufacturer', 'Category', 'Name']) {
+                        if (item[key]) return item[key];
+                    }
+                    return item.sheet_tab + ' Record';
+                },
+                openModal(item) { this.selectedItem = item; },
+                init() { this.fetchData(); }
             }
         }
     </script>
 </body>
 </html>
+

@@ -1,7 +1,6 @@
 import os
 import time
 import logging
-import pandas as pd
 import requests
 from flask import Flask, render_template, jsonify, request
 from dotenv import load_dotenv
@@ -16,127 +15,42 @@ logger = logging.getLogger(__name__)
 GOOGLE_SHEET_JSON_URL = os.getenv("GOOGLE_SHEET_JSON_URL", "")
 CACHE_DURATION = int(os.getenv("CACHE_DURATION_SECONDS", "300"))
 
-# Cache storage
+# Cache storage with precise multi-column faceted search indexing
 _cache = {
     "data": None,
     "last_fetched": 0,
     "is_fallback": False
 }
 
-# Fallback Mock Data representing a pharmacy inventory dataset
+# Fallback Mock Data
 FALLBACK_DATA = [
     {
         "id": 1,
-        "brand_name": "Paracetamol Extra",
-        "generic_name": "Paracetamol + Caffeine",
-        "category": "Analgesic / Antipyretic",
-        "dosage": "500mg / 65mg",
-        "manufacturer": "PharmaCorp Ltd",
-        "hospital_supplier": "City General Hospital Depot",
-        "batch_no": "PCX-9021",
-        "stock": 1420,
-        "unit_price": 0.15,
-        "status": "In Stock"
+        "sheet_tab": "Hospitals Directory",
+        "Hospital Name": "City General Hospital",
+        "City": "Dehradun",
+        "State": "Uttarakhand",
+        "Bed Capacity": 500,
+        "24/7 Emergency": "Yes",
+        "Phone": "0135-2663000"
     },
     {
         "id": 2,
-        "brand_name": "Amoxicillin-Mepha",
-        "generic_name": "Amoxicillin Trihydrate",
-        "category": "Antibiotic",
-        "dosage": "250mg Capsules",
-        "manufacturer": "BioHealth Labs",
-        "hospital_supplier": "St. Jude Medical Supplies",
-        "batch_no": "AMX-4412",
-        "stock": 850,
-        "unit_price": 0.45,
-        "status": "In Stock"
-    },
-    {
-        "id": 3,
-        "brand_name": "Lipitor",
-        "generic_name": "Atorvastatin Calcium",
-        "category": "Cardiovascular",
-        "dosage": "20mg Tablet",
-        "manufacturer": "Pfizer Global",
-        "hospital_supplier": "Metro Central Hospital",
-        "batch_no": "LIP-7730",
-        "stock": 320,
-        "unit_price": 1.20,
-        "status": "Low Stock"
-    },
-    {
-        "id": 4,
-        "brand_name": "Glucophage",
-        "generic_name": "Metformin Hydrochloride",
-        "category": "Antidiabetic",
-        "dosage": "850mg Tablet",
-        "manufacturer": "Merck Healthcare",
-        "hospital_supplier": "County Health Logistics",
-        "batch_no": "GLU-1092",
-        "stock": 2100,
-        "unit_price": 0.30,
-        "status": "In Stock"
-    },
-    {
-        "id": 5,
-        "brand_name": "Ventolin HFA",
-        "generic_name": "Salbutamol Sulfate",
-        "category": "Respiratory",
-        "dosage": "100mcg Inhaler",
-        "manufacturer": "GSK Pharmaceuticals",
-        "hospital_supplier": "Regional Respiratory Center",
-        "batch_no": "VEN-5541",
-        "stock": 0,
-        "unit_price": 8.50,
-        "status": "Out of Stock"
-    },
-    {
-        "id": 6,
-        "brand_name": "Augmentin",
-        "generic_name": "Amoxicillin / Clavulanate Potassium",
-        "category": "Antibiotic",
-        "dosage": "625mg Tablet",
-        "manufacturer": "GSK Pharmaceuticals",
-        "hospital_supplier": "City General Hospital Depot",
-        "batch_no": "AUG-8839",
-        "stock": 610,
-        "unit_price": 1.10,
-        "status": "In Stock"
-    },
-    {
-        "id": 7,
-        "brand_name": "Omeprazole-Ratiopharm",
-        "generic_name": "Omeprazole",
-        "category": "Gastrointestinal",
-        "dosage": "20mg Capsule",
-        "manufacturer": "Teva Pharmaceuticals",
-        "hospital_supplier": "St. Jude Medical Supplies",
-        "batch_no": "OMP-3321",
-        "stock": 940,
-        "unit_price": 0.25,
-        "status": "In Stock"
-    },
-    {
-        "id": 8,
-        "brand_name": "Nurofen Pro",
-        "generic_name": "Ibuprofen Lysine",
-        "category": "Anti-inflammatory",
-        "dosage": "400mg Caplets",
-        "manufacturer": "Reckitt Benckiser",
-        "hospital_supplier": "Metro Central Hospital",
-        "batch_no": "NUR-6623",
-        "stock": 1150,
-        "unit_price": 0.40,
-        "status": "In Stock"
+        "sheet_tab": "Major Brands & Manufacturers",
+        "Brand Name": "Lipitor",
+        "Generic Name": "Atorvastatin Calcium",
+        "Manufacturer": "Pfizer Global",
+        "Category": "Cardiovascular",
+        "Patient Use": "Lowers bad cholesterol and triglycerides.",
+        "Status": "In Stock"
     }
 ]
 
 def fetch_google_sheet_data():
-    """Fetches JSON data from Google Apps Script Web App with caching and fallback."""
+    """Fetches and pre-indexes multi-tab JSON data with exact column-value mapping."""
     global _cache
     current_time = time.time()
     
-    # Return cached data if valid
     if _cache["data"] is not None and (current_time - _cache["last_fetched"]) < CACHE_DURATION:
         return _cache["data"], _cache["is_fallback"]
 
@@ -148,34 +62,45 @@ def fetch_google_sheet_data():
         return _cache["data"], True
 
     try:
-        logger.info(f"Fetching data from Google Sheet JSON URL: {GOOGLE_SHEET_JSON_URL}")
-        response = requests.get(GOOGLE_SHEET_JSON_URL, timeout=10)
+        logger.info(f"Fetching multi-tab data from Google Sheet JSON URL: {GOOGLE_SHEET_JSON_URL}")
+        response = requests.get(GOOGLE_SHEET_JSON_URL, timeout=15)
         response.raise_for_status()
         
-        # Parse JSON
         records = response.json()
-        # Ensure standard fields exist or map them gracefully
+        if not isinstance(records, list) or len(records) == 0:
+            logger.warning("Google Sheet returned empty or invalid JSON list. Using fallback.")
+            return FALLBACK_DATA, True
+
+        neglected_tabs = ["Search Engine", "Quick Lookup", "Interactive Quiz"]
+
         formatted_records = []
         for idx, row in enumerate(records):
-            record = {
-                "id": idx + 1,
-                "brand_name": row.get("brand_name") or row.get("brand") or row.get("name") or f"Drug #{idx+1}",
-                "generic_name": row.get("generic_name") or row.get("generic") or row.get("active_ingredient") or "N/A",
-                "category": row.get("category") or row.get("therapeutic_class") or "General",
-                "dosage": row.get("dosage") or row.get("strength") or "N/A",
-                "manufacturer": row.get("manufacturer") or row.get("maker") or "Unknown",
-                "hospital_supplier": row.get("hospital_supplier") or row.get("hospital") or row.get("supplier") or "General Depot",
-                "batch_no": row.get("batch_no") or row.get("batch") or f"BATCH-{1000+idx}",
-                "stock": row.get("stock") if row.get("stock") != "" else 100,
-                "unit_price": row.get("unit_price") or row.get("price") or 0.00,
-                "status": row.get("status") or "In Stock"
-            }
+            tab_name = str(row.get("sheet_tab", "General")).strip()
+            
+            if tab_name in neglected_tabs:
+                continue
+                
+            values_str = " ".join(str(v) for v in row.values() if v)
+            if "PHARMDB" in values_str.upper() or "UNIVERSAL SEARCH" in values_str.upper() or "1-TO-1" in values_str.upper():
+                continue
+                
+            record = dict(row)
+            record["id"] = idx + 1
+            record["sheet_tab"] = tab_name
+            
+            # Build precise column mapping for faceted search
+            column_vector = {}
+            for col_key, col_val in record.items():
+                if col_val is not None and str(col_val).strip() != "":
+                    column_vector[col_key.strip()] = str(col_val).strip()
+            
+            record["_column_vector"] = column_vector
             formatted_records.append(record)
             
         _cache["data"] = formatted_records
         _cache["last_fetched"] = current_time
         _cache["is_fallback"] = False
-        logger.info(f"Successfully loaded {len(formatted_records)} records from Google Sheet JSON.")
+        logger.info(f"Successfully loaded and faceted {len(formatted_records)} records.")
         return formatted_records, False
 
     except Exception as e:
@@ -193,45 +118,81 @@ def get_drugs():
     data, is_fallback = fetch_google_sheet_data()
     
     query = request.args.get("q", "").strip().lower()
-    category = request.args.get("category", "").strip().lower()
-    manufacturer = request.args.get("manufacturer", "").strip().lower()
+    tab_filter = request.args.get("tab", "all").strip()
+    col_filter = request.args.get("col", "all").strip()
     
+    tabs = sorted(list(set(str(d.get("sheet_tab", "General")) for d in data if d.get("sheet_tab"))))
+    
+    # Collect all unique column names, filtering out noise columns
+    all_columns = set()
+    for d in data:
+        if "_column_vector" in d:
+            for k in d["_column_vector"].keys():
+                if not k.lower().startswith("column_"):
+                    all_columns.add(k)
+    available_columns = sorted(list(all_columns))
+
+    # Lazy load empty state
+    if not query and tab_filter == "all" and col_filter == "all" and not is_fallback:
+        return jsonify({
+            "success": True,
+            "count": 0,
+            "total": len(data),
+            "is_fallback": is_fallback,
+            "tabs": tabs,
+            "available_columns": available_columns,
+            "data": [],
+            "message": "Type keywords to search."
+        })
+
     filtered = data
+
+    # Filter by Tab
+    if tab_filter and tab_filter != "all":
+        filtered = [d for d in filtered if str(d.get("sheet_tab", "")) == tab_filter]
     
-    if query:
-        filtered = [
-            d for d in filtered if 
-            query in str(d.get("brand_name", "")).lower() or
-            query in str(d.get("generic_name", "")).lower() or
-            query in str(d.get("manufacturer", "")).lower() or
-            query in str(d.get("hospital_supplier", "")).lower() or
-            query in str(d.get("category", "")).lower() or
-            query in str(d.get("batch_no", "")).lower()
-        ]
+    # INTELLIGENT MATCHING & COLUMN PREFERENCE DISPLAY:
+    matched_results = []
+    keywords = query.split() if query else []
+
+    for d in filtered:
+        col_vector = d.get("_column_vector", {})
         
-    if category and category != "all":
-        filtered = [d for d in filtered if str(d.get("category", "")).lower() == category]
+        # Check if keyword matches ANYWHERE in this record's vector
+        row_text = " ".join(str(v).lower() for v in col_vector.values())
+        if keywords and not all(kw in row_text for kw in keywords):
+            continue
+            
+        matched_fields = {}
+        if col_filter != "all":
+            found_key = next((k for k in col_vector if k.lower() == col_filter.lower()), None)
+            if found_key:
+                matched_fields[found_key] = col_vector[found_key]
+            else:
+                matched_fields[col_filter] = "N/A (Column absent in this record)"
+        else:
+            # Fallback to key identifying fields + search context
+            for c_name, c_val in col_vector.items():
+                if not c_name.lower().startswith("column_"):
+                    matched_fields[c_name] = c_val
+
+        matched_results.append((100, dict(d, _matched_fields=matched_fields)))
         
-    if manufacturer and manufacturer != "all":
-        filtered = [d for d in filtered if str(d.get("manufacturer", "")).lower() == manufacturer]
+    filtered = [item[1] for item in matched_results]
         
-    # Extract unique categories and manufacturers for filter dropdowns
-    categories = sorted(list(set(str(d.get("category", "General")) for d in data)))
-    manufacturers = sorted(list(set(str(d.get("manufacturer", "Unknown")) for d in data)))
-    
     return jsonify({
         "success": True,
-        "count": len(filtered),
+        "count": len(filtered[:40]),
+        "total_matched": len(filtered),
         "total": len(data),
         "is_fallback": is_fallback,
-        "categories": categories,
-        "manufacturers": manufacturers,
-        "data": filtered
+        "tabs": tabs,
+        "available_columns": available_columns,
+        "data": filtered[:40]
     })
 
 @app.route("/api/refresh", methods=["POST"])
 def refresh_cache():
-    """Forces cache invalidation to pull fresh data from Google Sheets."""
     global _cache
     _cache["data"] = None
     _cache["last_fetched"] = 0
@@ -247,4 +208,3 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", 5000))
     debug = os.getenv("DEBUG", "True").lower() == "true"
     app.run(host="0.0.0.0", port=port, debug=debug)
-

@@ -54,3 +54,6 @@ venv.bak/
 .vscode/
 *.swp
 *.swo
+
+# miscellaneous
+hanger/
